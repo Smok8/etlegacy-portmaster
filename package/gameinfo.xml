@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./ETLegacy.sh</path>
+    <name>ET: Legacy</name>
+    <desc>Wolfenstein: Enemy Territory: FPS por equipos con clases y objetivos, en español, con bots para jugar solo, servidor local/LAN y online. Stick izquierdo moverse, stick derecho mirar, R2 disparar, L2 zoom, B saltar y confirmar, A usar y atrás, X tumbarse, cruceta arriba mira o grito de equipo, Select marcador, Start menú, Select+Start salir. Datos originales gratuitos BYOF: pak0/1/2.pk3 en etlegacy/etmain/.</desc>
+    <releasedate>20030529T000000</releasedate>
+    <developer>Equipo ET: Legacy / Splash Damage</developer>
+    <publisher>Equipo ET: Legacy</publisher>
+    <genre>FPS</genre>
+    <players>1-32</players>
+    <image>./etlegacy/cover.png</image>
+  </game>
+</gameList>

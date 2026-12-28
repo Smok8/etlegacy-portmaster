@@ -1,0 +1,38 @@
+{
+  "attr": {
+    "arch": [
+      "aarch64"
+    ],
+    "desc": "ET: Legacy v1.6 (28-12-2026). Wolfenstein: Enemy Territory team FPS with classes and objectives, in Spanish, with Omni-Bot bots for solo play, local/LAN server and online server browser. Native aarch64 client and dedicated server, OpenGL ES 1 renderer on Mali, firmware SDL2, twin-stick gamepad: left stick move, right stick look and menu/limbo cursor, R2 fire, hold L2 weapon zoom (FOV 90 to 60), B jump/confirm (same thumb for accepting and jumping), A use/back (contextual: doors, MG42, tank, objectives), X prone, D-pad up hold objectives map, L2+X scope/alt-fire or team quickchat shout (chord, nothing unmapped), hold Select scoreboard, Start confirm/menu, Select+Start exit. Joining starts as spectator as usual: choose team and class in the limbo menu and confirm with Start or OK to spawn. Confirmed on RG40XX H/Knulli: Spanish menus, local game with ten bots, limbo cursor, team/class choice, spawning and right-stick look in game all work; the online server list loads on console (16 servers, 314 players in testing) but joining an online game is not yet tested, and only 64-bit Legacy mod servers accept this client. Code GPLv3. Original game data is free but BYOF: copy pak0.pk3, pak1.pk3 and pak2.pk3 into etlegacy/etmain/ (see LEEME-DATOS.txt). ROCKNIX untested.",
+    "exp": false,
+    "genres": [
+      "fps",
+      "action"
+    ],
+    "image": {
+      "covers": [
+        "cover.png"
+      ],
+      "screenshot": "screenshot.png",
+      "thumbnail": null,
+      "video": null
+    },
+    "inst": "Copy the zip to the PortMaster autoinstall folder, then copy the free original pak0.pk3, pak1.pk3 and pak2.pk3 files into ports/etlegacy/etmain/ before first launch (guide inside etmain/LEEME-DATOS.txt).",
+    "porter": [
+      "Smok"
+    ],
+    "reqs": [],
+    "rtr": false,
+    "runtime": null,
+    "title": "ET: Legacy"
+  },
+  "items": [
+    "ETLegacy.sh",
+    "etlegacy",
+    "cover.png",
+    "screenshot.png"
+  ],
+  "items_opt": null,
+  "name": "etlegacy-v1.6.zip",
+  "version": 4
+}

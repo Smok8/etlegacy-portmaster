@@ -1,0 +1,27 @@
+DATOS DEL JUEGO (BYOF, gratuitos y oficiales)
+============================================
+
+ET: Legacy es codigo libre (GPLv3), pero los datos originales de
+Wolfenstein: Enemy Territory siguen bajo su EULA y no pueden ir
+dentro de este zip. El juego original es gratuito.
+
+Copia estos tres archivos en esta misma carpeta
+(ports/etlegacy/etmain/):
+
+  pak0.pk3   (imprescindible, unos 218 MB)
+  pak1.pk3
+  pak2.pk3
+
+De donde sacarlos legalmente y gratis:
+- Pagina oficial de Splash Damage:
+  https://www.splashdamage.com/games/wolfenstein-enemy-territory/
+  Descarga Wolfenstein: Enemy Territory 2.60b, instalalo o
+  descomprimelo en el PC y copia pak0.pk3, pak1.pk3 y pak2.pk3
+  desde su carpeta etmain.
+- Espejo oficial de ET: Legacy (el mismo que usa su instalador):
+  https://mirror.etlegacy.com/etmain/pak0.pk3
+  https://mirror.etlegacy.com/etmain/pak1.pk3
+  https://mirror.etlegacy.com/etmain/pak2.pk3
+
+Sin pak0.pk3 el juego no arranca y el log.txt lo dira claramente.
+No borres esta carpeta al actualizar: ahi viven tus datos.

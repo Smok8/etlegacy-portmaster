@@ -1,0 +1,321 @@
+diff --git a/src/cgame/cg_commandmap.c b/src/cgame/cg_commandmap.c
+index 875a776..ad6713d 100644
+--- a/src/cgame/cg_commandmap.c
++++ b/src/cgame/cg_commandmap.c
+@@ -382,7 +382,7 @@ void CG_TransformAutomapEntity(void)
+ 			h = hud->compass.location.h - (hud->compass.location.h * COMPASS_MARGIN_OFFSET);
+ 		}
+ 
+-		w = h = hypotf(w, h);
++		w = h = sqrtf(w * w + h * h);
+ 	}
+ 
+ 	for (i = 0; i < mapEntityCount; i++)
+@@ -1537,7 +1537,7 @@ void CG_DrawMap(float x, float y, float w, float h, int mEntFilter, mapScissor_t
+ 			float sc_x, sc_y, sc_w, sc_h;
+ 			float mapSideSize;
+ 
+-			mapSideSize = hypotf(w, h);
++			mapSideSize = sqrtf(w * w + h * h);
+ 			sc_w        = mapSideSize;
+ 			sc_x        = x - (sc_w - w) * 0.5f;
+ 			sc_h        = mapSideSize;
+@@ -2111,7 +2111,7 @@ void CG_DrawAutoMap(float basex, float basey, float basew, float baseh, int styl
+ 	mapScissor.circular   = !(style & COMPASS_SQUARE);
+ 	mapScissor.zoomFactor = cg_automapZoom.value;
+ 
+-	wMap = hMap = hypotf(w, h);
++	wMap = hMap = sqrtf(w * w + h * h);
+ 
+ 	automapTransformed[0] = ((cg.predictedPlayerEntity.lerpOrigin[0] - cg.mapcoordsMins[0]) * cg.mapcoordsScale[0]) * wMap * mapScissor.zoomFactor;
+ 	automapTransformed[1] = ((cg.predictedPlayerEntity.lerpOrigin[1] - cg.mapcoordsMins[1]) * cg.mapcoordsScale[1]) * hMap * mapScissor.zoomFactor;
+@@ -2803,7 +2803,7 @@ void CG_DrawCompassIcon(float x, float y, float w, float h, vec3_t origin, vec3_
+ 			h += iconSize * 2.f;
+ 		}
+ 
+-		radius = hypotf(w, h) * 0.5f;
++		radius = sqrtf(w * w + h * h) * 0.5f;
+ 
+ 		iconx += cosAngle * (radius - (cosAngle >= 0 ? iconSize : 0));
+ 		icony += sinAngle * (radius - (sinAngle >= 0 ? iconSize : 0));
+diff --git a/src/cgame/cg_view.c b/src/cgame/cg_view.c
+index 9b07e5d..02ba0a0 100644
+--- a/src/cgame/cg_view.c
++++ b/src/cgame/cg_view.c
+@@ -1105,7 +1105,9 @@ static int CG_CalcFov(void)
+ 
+ 			if (!developer.integer)
+ 			{
+-				weapzoomTarget = Com_Clamp(75.0f, 160.0f, weapzoomTarget);
++				/* H700: allow a clearly visible weapon zoom on the 640x480
++				 * handheld screen (launcher seeds cg_weapzoomFov 60). */
++				weapzoomTarget = Com_Clamp(50.0f, 160.0f, weapzoomTarget);
+ 			}
+ 
+ 			if (cg.weapzoomActive != cg.weapzoomWasActive)
+diff --git a/src/sdl/sdl_input.c b/src/sdl/sdl_input.c
+index 5e423fc..48d855c 100644
+--- a/src/sdl/sdl_input.c
++++ b/src/sdl/sdl_input.c
+@@ -986,6 +986,16 @@ static qboolean IN_KeyToAxisAndSign(int keynum, int *outAxis, int *outSign)
+ 		*outAxis = j_yaw_axis->integer;
+ 		*outSign = j_yaw->value > 0.0f ? -1 : 1;
+ 	}
++	else if (Q_stricmp(bind, "+lookup") == 0)
++	{
++		*outAxis = j_pitch_axis->integer;
++		*outSign = j_pitch->value > 0.0f ? -1 : 1;
++	}
++	else if (Q_stricmp(bind, "+lookdown") == 0)
++	{
++		*outAxis = j_pitch_axis->integer;
++		*outSign = j_pitch->value > 0.0f ? 1 : -1;
++	}
+ 	else if (Q_stricmp(bind, "+moveup") == 0)
+ 	{
+ 		*outAxis = j_up_axis->integer;
+@@ -1011,12 +1021,117 @@ static void IN_GamepadMove(void)
+ 
+ 	SDL_GameControllerUpdate();
+ 
++	// H700: menus are mouse-born. While the UI, console or cgame
++	// catches keys, the right stick moves the cursor, physical B
++	// (SDL A, south) clicks, physical A (SDL B, east) is Escape and
++	// Start is Enter. The cgame catcher is essential for the limbo
++	// team/class menu shown after joining as spectator (catcher=8);
++	// without it that cursor could not move or click at all. The
++	// dpad sends arrow keys only in UI/console, preserving its cgame
++	// binds (notably dpad-down closing the limbo menu). Gameplay
++	// binds are untouched because this only triggers with a key
++	// catcher active.
++	{
++		int catcher = Key_GetCatcher();
++		if (catcher & (KEYCATCH_UI | KEYCATCH_CONSOLE | KEYCATCH_CGAME))
++		{
++			int rx = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTX);
++			int ry = SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTY);
++			int dx = 0, dy = 0;
++			if (abs(rx) > 6000)
++			{
++				dx = rx / 2500;
++			}
++			if (abs(ry) > 6000)
++			{
++				dy = ry / 2500;
++			}
++			if (dx || dy)
++			{
++				Com_QueueEvent(lasttime, SE_MOUSE, dx, dy, 0, NULL);
++			}
++		}
++	}
++
++	// H700 v1.7: every physical button already has a job Smok
++	// uses (dpad-up map, Select scores, X prone...), so weapalt
++	// (scope/binoculars/alt weapon, quickchat shout otherwise)
++	// cannot take a button away from anything. It lives on the
++	// chord L2+X instead: X alone still prones, L2 alone still
++	// weapon-zooms, and X pressed while L2 is held queues the
++	// GUIDE key, which the launcher binds to weapalt (the real
++	// guide/FN button, where the firmware delivers it, does the
++	// same). Prone+zoom still works pressing X first, then L2.
++	{
++		static qboolean h700XAsAlt = qfalse;
++
+ 	// check buttons
+ 	for (i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++)
+ 	{
+ 		qboolean pressed = SDL_GameControllerGetButton(gamepad, SDL_CONTROLLER_BUTTON_A + i);
+ 		if (pressed != stick_state.buttons[i])
+ 		{
++			int catcher = Key_GetCatcher();
++			if (SDL_CONTROLLER_BUTTON_A + i == SDL_CONTROLLER_BUTTON_Y &&
++			    ((pressed && catcher == 0 &&
++			      SDL_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16000) ||
++			     (!pressed && h700XAsAlt)))
++			{
++				if (pressed)
++				{
++					Com_Printf("H700 L2+X mira/arma alternativa (weapalt)\n");
++				}
++				h700XAsAlt = pressed;
++				Com_QueueEvent(lasttime, SE_KEY, K_PAD0_GUIDE, pressed, 0, NULL);
++				stick_state.buttons[i] = pressed;
++				continue;
++			}
++			if (pressed)
++			{
++				Com_Printf("H700 pad button %d (%s) catcher=%d\n", i,
++				           SDL_GameControllerGetStringForButton(SDL_CONTROLLER_BUTTON_A + i), catcher);
++			}
++			if (catcher & (KEYCATCH_UI | KEYCATCH_CONSOLE | KEYCATCH_CGAME))
++			{
++				int mapped = 0;
++				switch (SDL_CONTROLLER_BUTTON_A + i)
++				{
++				case SDL_CONTROLLER_BUTTON_A: mapped = K_MOUSE1; break;
++				case SDL_CONTROLLER_BUTTON_B: mapped = K_ESCAPE; break;
++				case SDL_CONTROLLER_BUTTON_DPAD_UP:
++					if (catcher & (KEYCATCH_UI | KEYCATCH_CONSOLE))
++					{
++						mapped = K_UPARROW;
++					}
++					break;
++				case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
++					if (catcher & (KEYCATCH_UI | KEYCATCH_CONSOLE))
++					{
++						mapped = K_DOWNARROW;
++					}
++					break;
++				case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
++					if (catcher & (KEYCATCH_UI | KEYCATCH_CONSOLE))
++					{
++						mapped = K_LEFTARROW;
++					}
++					break;
++				case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
++					if (catcher & (KEYCATCH_UI | KEYCATCH_CONSOLE))
++					{
++						mapped = K_RIGHTARROW;
++					}
++					break;
++				case SDL_CONTROLLER_BUTTON_START: mapped = K_ENTER; break;
++				default: break;
++				}
++				if (mapped)
++				{
++					Com_QueueEvent(lasttime, SE_KEY, mapped, pressed, 0, NULL);
++					stick_state.buttons[i] = pressed;
++					continue;
++				}
++			}
+ #if SDL_VERSION_ATLEAST(2, 0, 16)
+ 			if (i >= SDL_CONTROLLER_BUTTON_MISC1)
+ 			{
+@@ -1030,6 +1145,7 @@ static void IN_GamepadMove(void)
+ 			stick_state.buttons[i] = pressed;
+ 		}
+ 	}
++	}
+ 
+ 	// must defer translated axes until all real axes are processed
+ 	// must be done this way to prevent a later mapped axis from zeroing out a previous one
+@@ -1104,6 +1220,20 @@ static void IN_GamepadMove(void)
+ 				}
+ 			}
+ 
++			// H700: one-shot proof in the log that L2 reached the
++			// game as an axis key in game (catcher=0). Triggers are
++			// axes, so they never appeared in the button log and a
++			// dead L2 zoom could not be told apart from a bad bind.
++			if (i == SDL_CONTROLLER_AXIS_TRIGGERLEFT && axis > 0 && oldAxis <= 0 && Key_GetCatcher() == 0)
++			{
++				static qboolean h700ZoomLogged = qfalse;
++				if (!h700ZoomLogged)
++				{
++					h700ZoomLogged = qtrue;
++					Com_Printf("H700 L2 zoom: eje gatillo izquierdo=%d catcher=0\n", axis);
++				}
++			}
++
+ 			// keyups first so they get overridden by keydowns later
+ 
+ 			// positive to negative/neutral -> keyup
+@@ -1137,6 +1267,7 @@ static void IN_GamepadMove(void)
+ 	// set translated axes
+ 	if (in_joystickUseAnalog->integer)
+ 	{
++		static qboolean h700LookLogged = qfalse;
+ 		for (i = 0; i < MAX_JOYSTICK_AXIS; i++)
+ 		{
+ 			if (translatedAxesSet[i])
+@@ -1144,6 +1275,19 @@ static void IN_GamepadMove(void)
+ 				Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, i, translatedAxes[i], 0, NULL);
+ 			}
+ 		}
++		// H700: one-shot proof in the log that the right stick
++		// reached the look axes in game (catcher=0), with the
++		// sensitivities that CL_JoystickMove will apply.
++		if (!h700LookLogged && Key_GetCatcher() == 0 &&
++		    ((translatedAxesSet[j_yaw_axis->integer] && translatedAxes[j_yaw_axis->integer]) ||
++		     (translatedAxesSet[j_pitch_axis->integer] && translatedAxes[j_pitch_axis->integer])))
++		{
++			h700LookLogged = qtrue;
++			Com_Printf("H700 mirada analogica: eje yaw %d=%d eje pitch %d=%d j_yaw=%f j_pitch=%f\n",
++			           j_yaw_axis->integer, translatedAxes[j_yaw_axis->integer],
++			           j_pitch_axis->integer, translatedAxes[j_pitch_axis->integer],
++			           (double)j_yaw->value, (double)j_pitch->value);
++		}
+ 	}
+ }
+ 
+@@ -1752,54 +1896,21 @@ static void IN_ProcessEvents(void)
+ 			}
+ 			break;
+ 		case SDL_CONTROLLERAXISMOTION:
+-			if (!e.caxis.axis && !e.caxis.value)
+-			{
+-				break;
+-			}
+-
+-			if (in_joystickUseAnalog->integer)
+-			{
+-				/* Whenever we decide to change to SE_MOUSE
+-				 * float angle, lenght;
+-				 * float x = 0, _x = 0.0f, _y = 0.0f;
+-				 * lenght = e.caxis.value / 32767 >= 0.0f ? 1 : -1;
+-				 * angle = atan2f(x / 32767 >= 0.0f ? 1 : -1, e.caxis.value / 32767 >= 0.0f ? 1 : -1);
+-				 * _x = lenght * cosf(angle);
+-				 * _y = lenght * sinf(angle);
+-				 * Com_QueueEvent(lasttime, SE_MOUSE, _x, _y, 0, NULL);
+-				 * */
+-
+-				if (e.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX)
+-				{
+-					if (e.caxis.value <= (SDL_JOYSTICK_AXIS_MIN / 4))
+-					{
+-						Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, 2, abs(e.caxis.value / 8000) * j_yaw->value, 0, NULL);
+-					}
+-					else if (e.caxis.value >= (SDL_JOYSTICK_AXIS_MAX / 4))
+-					{
+-						Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, 2, -abs(e.caxis.value / 8000) * j_yaw->value, 0, NULL);
+-					}
+-					else
+-					{
+-						Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, 2, 0, 0, NULL);
+-					}
+-				}
+-				else if (e.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY)
+-				{
+-					if (e.caxis.value <= (SDL_JOYSTICK_AXIS_MIN / 4))
+-					{
+-						Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, 3, -abs(e.caxis.value / 8000) * j_pitch->value, 0, NULL);
+-					}
+-					else if (e.caxis.value >= (SDL_JOYSTICK_AXIS_MAX / 4))
+-					{
+-						Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, 3, abs(e.caxis.value / 8000) * j_pitch->value, 0, NULL);
+-					}
+-					else
+-					{
+-						Com_QueueEvent(lasttime, SE_JOYSTICK_AXIS, 3, 0, 0, NULL);
+-					}
+-				}
+-			}
++			// H700 v1.3: deliberately ignored. Analog axes are polled
++			// every frame by IN_GamepadMove(), which translates the
++			// right stick through the PAD0_RIGHTSTICK_* binds into
++			// SE_JOYSTICK_AXIS events for j_yaw_axis/j_pitch_axis.
++			// The upstream handler here queued a second event for
++			// axes 2/3 with value abs(value/8000) * j_yaw/j_pitch;
++			// with our sensitivities (j_yaw -0.006, j_pitch 0.005)
++			// that product truncates to int 0, and because
++			// IN_ProcessEvents() runs after IN_JoyMove() in
++			// IN_Frame(), it overwrote the correct polled axis
++			// with 0 before CL_JoystickMove() could use it. Result
++			// on the RG: right stick moved the menu/limbo cursor
++			// (read directly with SDL_GameControllerGetAxis) but
++			// could not look around in game, while the left stick
++			// (axes 0/1, no such handler) moved fine.
+ 			break;
+ 		default:
+ 			break;
